@@ -1,0 +1,84 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// 站点表：支持多站点 (domain/path)
+model Site {
+  id          String   @id @default(cuid())
+  name        String   // 站点名称，如 "六大茶山官网"
+  domain      String?  @unique // 独立域名绑定
+  slug        String   @unique // 路径区分，如 /site/chaye
+  description String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  pages       Page[]
+  medias      Media[]
+  blocks      GlobalBlock[] // 站点级配置，如 Header/Footer
+}
+
+// 页面表：页面内容
+model Page {
+  id          String   @id @default(cuid())
+  slug        String   // 页面路径，如 "about", "product/1"
+  title       String
+  isPublished Boolean  @default(false)
+  
+  // 核心：页面内容由 Block 数组组成，存储为 JSON
+  // 结构校验由 Zod 在应用层处理
+  content     Json     @default("[]") 
+  
+  seoTitle    String?
+  seoDesc     String?
+
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([siteId, slug]) // 同一个站点下 URL 唯一
+}
+
+// 媒体资源表：图片/视频
+model Media {
+  id          String   @id @default(cuid())
+  filename    String   // 原始文件名
+  key         String   // COS 存储 Key (path/to/file.jpg)
+  url         String   // 完整访问 URL (https://cdn.../...)
+  mimeType    String   // image/jpeg, video/mp4
+  size        Int      // 字节大小
+  width       Int?     // 图片/视频宽
+  height      Int?     // 图片/视频高
+  
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// 全局块：用于 Header, Footer, Sidebar 等复用组件
+model GlobalBlock {
+  id          String   @id @default(cuid())
+  name        String   // 标识符
+  type        String   // header, footer, etc.
+  content     Json
+  
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, name])
+}
